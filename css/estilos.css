@@ -1,0 +1,67 @@
+:root {
+  font-family: Arial, sans-serif;
+  color: #202124;
+  background: #f5f5f5;
+}
+
+body {
+  margin: 0;
+}
+
+.contenedor {
+  width: min(680px, calc(100% - 32px));
+  margin: 40px auto;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+}
+
+.campo {
+  margin: 18px 0;
+}
+
+#form-operacion label,
+#form-operacion input,
+#form-operacion select,
+#form-operacion textarea,
+#form-operacion button {
+  display: block;
+}
+
+#form-operacion input,
+#form-operacion select,
+#form-operacion textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+}
+
+#form-operacion input[aria-invalid="true"],
+#form-operacion select[aria-invalid="true"],
+#form-operacion textarea[aria-invalid="true"] {
+  border: 2px solid #b3261e;
+}
+
+.error {
+  min-height: 1.25rem;
+  margin: 5px 0 0;
+  color: #b3261e;
+}
+
+#form-operacion button {
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.estado {
+  margin-top: 20px;
+  font-weight: 700;
+}
+
+.resumen {
+  overflow-x: auto;
+  padding: 14px;
+  background: #f1f3f4;
+}
