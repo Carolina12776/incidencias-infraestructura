@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reportar Incidencia — URBAN DESIGN (U4.1)</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="js/operacion.js" defer></script>
+</head>
+<body>
+  <main class="contenedor">
+    <h1>Registro de Incidencia de Infraestructura</h1>
+    <p>Portal para <strong>Cliente Reportante</strong> — Constructora URBAN DESIGN</p>
+
+    <form id="form-operacion" novalidate>
+      <div class="campo">
+        <label for="categoria">Categoría de la falla *</label>
+        <select id="categoria" name="categoria" aria-describedby="error-categoria">
+          <option value="">Selecciona una categoría...</option>
+          <option value="estructural">Fallas estructurales (losas, vigas, columnas)</option>
+          <option value="asentamiento">Asentamientos (hundimientos o desniveles)</option>
+          <option value="acabados">Acabados (pintura, grietas superficiales, cancelería)</option>
+        </select>
+        <p id="error-categoria" class="error"></p>
+      </div>
+
+      <div class="campo">
+        <label for="fecha_incidencia">Fecha en que se detectó la falla *</label>
+        <input type="date" id="fecha_incidencia" name="fecha_incidencia" aria-describedby="error-fecha_incidencia">
+        <p id="error-fecha_incidencia" class="error"></p>
+      </div>
+
+      <div class="campo">
+        <label for="elementos_afectados">Número de elementos o zonas afectadas *</label>
+        <input type="number" id="elementos_afectados" name="elementos_afectados" min="1" max="50" step="1" aria-describedby="error-elementos_afectados">
+        <p id="error-elementos_afectados" class="error"></p>
+      </div>
+
+      <div class="campo">
+        <label for="descripcion">Descripción detallada del suceso *</label>
+        <textarea id="descripcion" name="descripcion" rows="4" aria-describedby="error-descripcion" placeholder="Describe la ubicación exacta y características de la falla..."></textarea>
+        <p id="error-descripcion" class="error"></p>
+      </div>
+
+      <div class="campo">
+        <label for="evidencia">Evidencia fotográfica (.jpg o .png, máx. 5 MB) *</label>
+        <input type="file" id="evidencia" name="evidencia" accept="image/jpeg, image/png" aria-describedby="error-evidencia">
+        <p id="error-evidencia" class="error"></p>
+      </div>
+
+      <button type="submit">Revisar solicitud</button>
+    </form>
+
+    <p id="estado" class="estado" role="status"></p>
+    <pre id="resumen" class="resumen" hidden></pre>
+  </main>
+</body>
+</html>
