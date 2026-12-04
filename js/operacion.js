@@ -1,117 +1,169 @@
-const formulario = document.querySelector('#form-operacion');
-const estado = document.querySelector('#estado');
-const resumen = document.querySelector('#resumen');
+const API_URL = "http://localhost:3000/api/reportes";
 
-const CATEGORIAS_PERMITIDAS = ['estructural', 'asentamiento', 'acabados'];
-const EXTENSIONES_PERMITIDAS = ['image/jpeg', 'image/png'];
-const TAMANO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const formulario = document.querySelector("#form-operacion");
+const estado = document.querySelector("#estado");
+const resumen = document.querySelector("#resumen");
+const botonEnviar = document.querySelector("#btn-enviar");
+const selectorEscenario = document.querySelector("#escenario");
 
+const CATEGORIAS_PERMITIDAS = ["estructural", "asentamiento", "acabados"];
+const MAX_TAMANO_BYTES = 5 * 1024 * 1024; // 5 MB (5,242,880 bytes)
+
+// 1. Extrae valores y construye el objeto JSON exacto de U4.1
 function leerDatos() {
   const formData = new FormData(formulario);
-  const datos = Object.fromEntries(formData);
-  const archivo = formData.get('evidencia');
-  const tieneArchivo = archivo instanceof File && archivo.name !== '';
+  const archivo = formData.get("evidencia");
 
-  datos.categoria = String(datos.categoria || '').trim();
-  datos.fecha_incidencia = String(datos.fecha_incidencia || '').trim();
-  datos.elementos_afectados = Number(datos.elementos_afectados);
-  datos.descripcion = String(datos.descripcion || '').trim();
-  datos.evidencia = tieneArchivo
-    ? {
-        nombre: archivo.name,
-        tipo_mime: archivo.type,
-        tamano_kb: Number((archivo.size / 1024).toFixed(2))
-      }
-    : null;
+  let evidenciaObj = null;
+  if (archivo && archivo.size > 0) {
+    evidenciaObj = {
+      nombre: archivo.name,
+      tipo_mime: archivo.type,
+      tamano_kb: Number((archivo.size / 1024).toFixed(2)),
+      _tamano_bytes: archivo.size // uso interno para validación exacta
+    };
+  }
 
-  Object.defineProperty(datos, '_archivoRaw', {
-    value: tieneArchivo ? archivo : null,
-    enumerable: false
-  });
-
-  return datos;
+  return {
+    categoria: (formData.get("categoria") || "").trim(),
+    fecha_incidencia: (formData.get("fecha_incidencia") || "").trim(),
+    elementos_afectados: Number(formData.get("elementos_afectados")),
+    descripcion: (formData.get("descripcion") || "").trim(),
+    evidencia: evidenciaObj
+  };
 }
 
+// 2. Valida reglas de negocio del lado del cliente (mismas reglas de U4.1)
 function validar(datos) {
   const errores = {};
 
-  // Regla 1 (Catálogo): Planificación U2.1 (§1.1 y Entregable E4)
   if (!CATEGORIAS_PERMITIDAS.includes(datos.categoria)) {
-    errores.categoria = 'Selecciona una categoría válida: estructural, asentamiento o acabados.';
+    errores.categoria = "Selecciona una categoría válida: estructural, asentamiento o acabados.";
   }
 
-  // Regla 2 (Periodo/Fecha): Planificación U2.1 (Entregable E4) / Límite histórico: Por documentar en Modelado U4
-  if (!datos.fecha_incidencia) {
-    errores.fecha_incidencia = 'Selecciona la fecha exacta en que se detectó la incidencia.';
-  } else {
-    const hoy = new Date().toISOString().split('T')[0];
-    if (datos.fecha_incidencia > hoy) {
-      errores.fecha_incidencia = 'La fecha de la incidencia no puede ser posterior al día de hoy.';
-    }
+  const hoy = new Date().toISOString().split("T")[0];
+  if (!datos.fecha_incidencia || datos.fecha_incidencia > hoy) {
+    errores.fecha_incidencia = "La fecha de la incidencia no puede ser posterior al día de hoy.";
   }
 
-  // Regla 3 (Rango numérico entero): Adaptación plantilla / Por documentar en Modelado U4
   if (
     !Number.isInteger(datos.elementos_afectados) ||
     datos.elementos_afectados < 1 ||
     datos.elementos_afectados > 50
   ) {
-    errores.elementos_afectados = 'Escribe un número entero de elementos afectados entre 1 y 50.';
+    errores.elementos_afectados = "Escribe un número entero de elementos afectados entre 1 y 50.";
   }
 
-  // Regla 4a (Longitud mínima): Por documentar en Modelado U4
   if (datos.descripcion.length < 20) {
-    errores.descripcion = 'Describe el suceso con al menos 20 caracteres para facilitar su diagnóstico.';
+    errores.descripcion = "Describe el suceso con al menos 20 caracteres.";
   }
 
-  // Regla 4b (Evidencia fotográfica .jpg/.png <= 5 MB): Web U2.1 (Checkpoint 2) y Planificación U3.1 (Riesgo R4)
-  if (!datos._archivoRaw) {
-    errores.evidencia = 'Adjunta una fotografía de evidencia en formato .jpg o .png.';
-  } else if (!EXTENSIONES_PERMITIDAS.includes(datos._archivoRaw.type)) {
-    errores.evidencia = 'Formato no válido. Sube únicamente imágenes .jpg o .png.';
-  } else if (datos._archivoRaw.size > TAMANO_MAX_BYTES) {
-    errores.evidencia = 'La imagen supera el límite de 5 MB. Comprímela antes de continuar.';
+  if (!datos.evidencia) {
+    errores.evidencia = "Adjunta una fotografía de evidencia en formato .jpg o .png.";
+  } else if (!["image/jpeg", "image/png"].includes(datos.evidencia.tipo_mime)) {
+    errores.evidencia = "Formato no válido. Sube únicamente imágenes .jpg o .png.";
+  } else if (datos.evidencia._tamano_bytes > MAX_TAMANO_BYTES) {
+    errores.evidencia = "La imagen supera el límite de 5 MB permitido.";
   }
 
   return errores;
 }
 
+// 3. Muestra errores en el DOM
 function mostrarErrores(errores) {
-  for (const campo of formulario.elements) {
-    if (!campo.name) continue;
+  const campos = ["categoria", "fecha_incidencia", "elementos_afectados", "descripcion", "evidencia"];
 
-    const elementoError = document.querySelector(`#error-${campo.name}`);
-    if (!elementoError) {
-      console.warn(`Falta el elemento con id="error-${campo.name}" para el campo name="${campo.name}".`);
-      continue;
+  campos.forEach((campo) => {
+    const input = document.querySelector(`#${campo}`);
+    const contenedorError = document.querySelector(`#error-${campo}`);
+
+    if (errores[campo]) {
+      contenedorError.textContent = errores[campo];
+      input.setAttribute("aria-invalid", "true");
+    } else {
+      contenedorError.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
+  });
+}
+
+// 4. Limpieza dinámica al corregir campos
+function limpiarErrorAlCorregir() {
+  const erroresActuales = validar(leerDatos());
+  const campos = ["categoria", "fecha_incidencia", "elementos_afectados", "descripcion", "evidencia"];
+
+  campos.forEach((campo) => {
+    const input = document.querySelector(`#${campo}`);
+    const contenedorError = document.querySelector(`#error-${campo}`);
+    if (!erroresActuales[campo] && contenedorError.textContent !== "") {
+      contenedorError.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
+  });
+}
+
+// 5. Petición HTTP asíncrona con fetch() (Nuevo en U4.2)
+async function enviarOperacion(datos) {
+  // Preparar cuerpo limpio sin propiedades auxiliares internas
+  const payload = {
+    categoria: datos.categoria,
+    fecha_incidencia: datos.fecha_incidencia,
+    elementos_afectados: datos.elementos_afectados,
+    descripcion: datos.descripcion,
+    evidencia: {
+      nombre: datos.evidencia.nombre,
+      tipo_mime: datos.evidencia.tipo_mime,
+      tamano_kb: datos.evidencia.tamano_kb
+    }
+  };
+
+  botonEnviar.disabled = true;
+  botonEnviar.textContent = "Enviando...";
+  estado.textContent = "Enviando solicitud al servidor...";
+  resumen.hidden = true;
+
+  try {
+    const respuesta = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Escenario": selectorEscenario ? selectorEscenario.value : "201"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    // Leer el cuerpo una sola vez
+    const resultado = await respuesta.json();
+
+    if (!respuesta.ok) {
+      // Respuestas 400 o 409: se conservan los datos en el formulario
+      const mensajeServidor = resultado.mensaje || resultado.error || "La solicitud fue rechazada.";
+      estado.textContent = `Error HTTP ${respuesta.status}: ${mensajeServidor}`;
+      return;
     }
 
-    const mensaje = errores[campo.name] ?? '';
-    elementoError.textContent = mensaje;
+    // Éxito (201 Created)
+    const folio = resultado.folio || resultado.id || "INC-2026-001";
+    estado.textContent = `Éxito (${respuesta.status}): ${resultado.mensaje || "Incidencia registrada."} Folio: ${folio}`;
+    resumen.textContent = JSON.stringify(resultado, null, 2);
+    resumen.hidden = false;
 
-    if (mensaje) campo.setAttribute('aria-invalid', 'true');
-    else campo.removeAttribute('aria-invalid');
+    // Limpiar formulario únicamente tras confirmar éxito
+    formulario.reset();
+  } catch (error) {
+    // Falla de red o servidor detenido (no hay respuesta HTTP)
+    estado.textContent = "Error de conexión: no se recibió respuesta del servidor. Verifica que Node.js esté activo.";
+  } finally {
+    botonEnviar.disabled = false;
+    botonEnviar.textContent = "Enviar reporte";
   }
 }
 
-function limpiarErrorAlCorregir(evento) {
-  const campo = evento.target;
-  if (!campo.name) return;
+// Registro único de eventos
+formulario.addEventListener("input", limpiarErrorAlCorregir);
+formulario.addEventListener("change", limpiarErrorAlCorregir);
 
-  const datos = leerDatos();
-  const errores = validar(datos);
-
-  if (!errores[campo.name]) {
-    const elementoError = document.querySelector(`#error-${campo.name}`);
-    if (elementoError) elementoError.textContent = '';
-    campo.removeAttribute('aria-invalid');
-  }
-}
-
-formulario.addEventListener('input', limpiarErrorAlCorregir);
-formulario.addEventListener('change', limpiarErrorAlCorregir);
-
-formulario.addEventListener('submit', (evento) => {
+formulario.addEventListener("submit", async (evento) => {
   evento.preventDefault();
 
   const datos = leerDatos();
@@ -119,12 +171,10 @@ formulario.addEventListener('submit', (evento) => {
   mostrarErrores(errores);
 
   if (Object.keys(errores).length > 0) {
-    estado.textContent = 'Revisa los campos marcados; la solicitud no se envió.';
+    estado.textContent = "Revisa los campos marcados; la solicitud no se envió.";
     resumen.hidden = true;
     return;
   }
 
-  estado.textContent = 'Datos válidos. Revisa el resumen preparado:';
-  resumen.textContent = JSON.stringify(datos, null, 2);
-  resumen.hidden = false;
+  await enviarOperacion(datos);
 });

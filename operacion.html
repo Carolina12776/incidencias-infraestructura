@@ -47,8 +47,16 @@
         <input type="file" id="evidencia" name="evidencia" accept="image/jpeg, image/png" aria-describedby="error-evidencia">
         <p id="error-evidencia" class="error"></p>
       </div>
+<div class="campo">
+        <label for="escenario">Escenario de prueba HTTP (API local)</label>
+        <select id="escenario" name="escenario">
+          <option value="201">201 Created — Registro exitoso</option>
+          <option value="400">400 Bad Request — Datos rechazados por servidor</option>
+          <option value="409">409 Conflict — Reporte duplicado</option>
+        </select>
+      </div>
 
-      <button type="submit">Revisar solicitud</button>
+      <button type="submit" id="btn-enviar">Enviar reporte</button>
     </form>
 
     <p id="estado" class="estado" role="status"></p>
